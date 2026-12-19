@@ -1,0 +1,846 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------- AUTH ----------
+model User {
+  id String @id @default(cuid())
+  name String
+  email String @unique
+  password String
+  phone String?
+  active Boolean @default(true)
+  locale String @default("ht")
+  mustChangePassword Boolean @default(false)
+  totpSecret String?
+  totpEnabled Boolean @default(false)
+  recoveryCodes String[]
+  createdAt DateTime @default(now())
+  memberships BusinessMember[]
+  accounts Account[]
+  sessions Session[]
+}
+model Account {
+  id String @id @default(cuid())
+  userId String
+  type String
+  provider String
+  providerAccountId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([provider, providerAccountId])
+}
+model Session {
+  id String @id @default(cuid())
+  sessionToken String @unique
+  userId String
+  expires DateTime
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+model VerificationToken {
+  identifier String
+  token String @unique
+  expires DateTime
+  @@unique([identifier, token])
+}
+
+// ---------- BUSINESS / RBAC ----------
+model Business {
+  id String @id @default(cuid())
+  name String
+  logo String?
+  category String?
+  description String?
+  email String?
+  phone String?
+  address String?
+  country String?
+  taxId String?
+  primaryCurrency String @default("HTG")
+  reportingMode String @default("HOME") // SPLIT | HOME
+  timezone String @default("America/Port-au-Prince")
+  createdAt DateTime @default(now())
+  ownerId String
+  members BusinessMember[]
+  roles Role[]
+  branches Branch[]
+  currencies Currency[]
+  @@unique([ownerId, name])
+}
+model BusinessSetting {
+  id String @id @default(cuid())
+  businessId String
+  key String
+  value Json
+  @@unique([businessId, key])
+}
+model Permission {
+  id String @id @default(cuid())
+  code String @unique // ex: "sales:create"
+  roles RolePermission[]
+}
+model Role {
+  id String @id @default(cuid())
+  businessId String
+  name String
+  system Boolean @default(false)
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  permissions RolePermission[]
+  members BusinessMember[]
+  @@unique([businessId, name])
+}
+model RolePermission {
+  roleId String
+  permissionId String
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  @@id([roleId, permissionId])
+}
+model BusinessMember {
+  id String @id @default(cuid())
+  businessId String
+  userId String
+  roleId String
+  branchId String?
+  active Boolean @default(true)
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id])
+  @@unique([businessId, userId])
+  @@index([userId])
+}
+
+// ---------- ORGANIZATION ----------
+model Branch {
+  id String @id @default(cuid())
+  businessId String
+  name String
+  address String?
+  phone String?
+  isDefault Boolean @default(false)
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  warehouses Warehouse[]
+  @@unique([businessId, name])
+}
+model Warehouse {
+  id String @id @default(cuid())
+  businessId String
+  branchId String
+  name String
+  address String?
+  isDefault Boolean @default(false)
+  active Boolean @default(true)
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  stocks Stock[]
+  @@index([businessId])
+}
+
+// ---------- CURRENCY ----------
+model Currency {
+  id String @id @default(cuid())
+  businessId String
+  code String
+  name String
+  symbol String
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  @@unique([businessId, code])
+}
+model ExchangeRate {
+  id String @id @default(cuid())
+  businessId String
+  fromCode String
+  toCode String
+  rate Decimal @db.Decimal(18,6)
+  effectiveDate DateTime
+  createdBy String
+  @@index([businessId, fromCode, toCode, effectiveDate])
+}
+
+// ---------- ACCOUNTING ----------
+enum AccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  REVENUE
+  EXPENSE
+}
+model ChartOfAccount {
+  id String @id @default(cuid())
+  businessId String
+  code String
+  name String
+  type AccountType
+  parentId String?
+  isGroup Boolean @default(false) // gwoup = sèvi pou ranje kont pitit sèlman; pa janm resevwa ekriti ni lye ak yon kont kès
+  branchId String? // vid = tout filyal yo (oswa eritye paran an); ranpli = kont/gwoup kès pou filyal sa a sèlman
+  lines JournalEntryLine[]
+  @@unique([businessId, code])
+  @@index([businessId, branchId])
+}
+model FinancialAccount {
+  id String @id @default(cuid())
+  businessId String
+  name String
+  currency String
+  chartAccountId String
+  branchId String? // vid = kont pataje pa tout filyal yo; ranpli = kès yon sèl filyal
+  active Boolean @default(true)
+  @@unique([businessId, name])
+  @@index([businessId, branchId])
+}
+model FinancialPeriod {
+  id String @id @default(cuid())
+  businessId String
+  name String
+  startDate DateTime
+  endDate DateTime
+  closed Boolean @default(false)
+  @@index([businessId])
+}
+model JournalEntry {
+  id String @id @default(cuid())
+  businessId String
+  branchId String?
+  number String
+  date DateTime
+  description String
+  source String? // SALE, PURCHASE, EXPENSE, TRANSFER...
+  sourceId String?
+  reversalOfId String?
+  createdBy String
+  createdAt DateTime @default(now())
+  lines JournalEntryLine[]
+  @@unique([businessId, number])
+  @@index([businessId, date])
+}
+model JournalEntryLine {
+  id String @id @default(cuid())
+  entryId String
+  accountId String
+  debit Decimal @default(0) @db.Decimal(18,2)
+  credit Decimal @default(0) @db.Decimal(18,2)
+  currency String
+  exchangeRate Decimal @default(1) @db.Decimal(18,6)
+  convertedDebit Decimal @default(0) @db.Decimal(18,2)
+  convertedCredit Decimal @default(0) @db.Decimal(18,2)
+  financialAccountId String?
+  entry JournalEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  account ChartOfAccount @relation(fields: [accountId], references: [id])
+  @@index([accountId])
+  @@index([financialAccountId])
+}
+model Expense {
+  id String @id @default(cuid())
+  businessId String
+  branchId String?
+  number String
+  category String
+  amount Decimal @db.Decimal(18,2)
+  currency String
+  financialAccountId String
+  description String?
+  date DateTime
+  createdBy String
+  journalEntryId String?
+  recurring String? // DAILY | WEEKLY | MONTHLY | YEARLY
+  status String @default("POSTED") // POSTED | PENDING_APPROVAL | REJECTED | REVERSED
+  @@unique([businessId, number])
+}
+model Debt {
+  id String @id @default(cuid())
+  businessId String
+  kind String // PAYABLE | RECEIVABLE
+  partyName String
+  supplierId String?
+  customerId String?
+  amount Decimal @db.Decimal(18,2)
+  currency String
+  dueDate DateTime?
+  status String @default("UNPAID") // UNPAID PARTIALLY_PAID PAID OVERDUE CANCELLED
+  paid Decimal @default(0) @db.Decimal(18,2)
+  payments DebtPayment[]
+  createdAt DateTime @default(now())
+}
+model DebtPayment {
+  id String @id @default(cuid())
+  debtId String
+  amount Decimal @db.Decimal(18,2)
+  financialAccountId String
+  date DateTime
+  createdBy String
+  debt Debt @relation(fields: [debtId], references: [id])
+}
+model FundTransfer {
+  id String @id @default(cuid())
+  businessId String
+  sourceAccountId String
+  destAccountId String
+  amount Decimal @db.Decimal(18,2)
+  fee Decimal @default(0) @db.Decimal(18,2)
+  currency String
+  type String?
+  reference String?
+  description String?
+  date DateTime
+  createdBy String
+}
+model Asset {
+  id String @id @default(cuid())
+  businessId String
+  name String
+  cost Decimal @db.Decimal(18,2)
+  acquiredAt DateTime
+  usefulLifeMonths Int
+  residualValue Decimal @db.Decimal(18,2)
+  method String @default("STRAIGHT_LINE")
+  bookValue Decimal @db.Decimal(18,2)
+  depreciations AssetDepreciation[]
+}
+model AssetDepreciation {
+  id String @id @default(cuid())
+  assetId String
+  amount Decimal @db.Decimal(18,2)
+  date DateTime
+  journalEntryId String?
+  asset Asset @relation(fields: [assetId], references: [id])
+}
+
+// ---------- INVENTORY ----------
+model ProductCategory {
+  id String @id @default(cuid())
+  businessId String
+  name String
+  products Product[]
+  @@unique([businessId, name])
+}
+model Product {
+  id String @id @default(cuid())
+  businessId String
+  categoryId String?
+  name String
+  sku String
+  barcode String?
+  description String?
+  purchasePrice Decimal @default(0) @db.Decimal(18,2)
+  sellingPrice Decimal @db.Decimal(18,2)
+  unit String @default("unit")
+  minStock Decimal @default(0) @db.Decimal(18,3)
+  image String?
+  active Boolean @default(true)
+  category ProductCategory? @relation(fields: [categoryId], references: [id])
+  variants ProductVariant[]
+  stocks Stock[]
+  taxable Boolean @default(true)
+  parentId String?
+  attributes Json? // variant options, e.g. {"Color":"Red","Size":"L"}
+  parent Product? @relation("ProductVariants", fields: [parentId], references: [id])
+  children Product[] @relation("ProductVariants")
+  @@index([businessId, parentId])
+  @@unique([businessId, sku])
+}
+model ProductVariant {
+  id String @id @default(cuid())
+  productId String
+  name String // ex: "Rouge / L"
+  sku String?
+  priceDelta Decimal @default(0) @db.Decimal(18,2)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+model Stock {
+  id String @id @default(cuid())
+  businessId String
+  warehouseId String
+  productId String
+  quantity Decimal @default(0) @db.Decimal(18,3)
+  reserved Decimal @default(0) @db.Decimal(18,3)
+  avgCost Decimal @default(0) @db.Decimal(18,4)
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id])
+  product Product @relation(fields: [productId], references: [id])
+  @@unique([warehouseId, productId])
+}
+model StockMovement {
+  id String @id @default(cuid())
+  businessId String
+  warehouseId String
+  productId String
+  type String // IN OUT ADJUST TRANSFER_IN TRANSFER_OUT
+  quantity Decimal @db.Decimal(18,3)
+  unitCost Decimal @db.Decimal(18,4)
+  origin String // SALE, SERVICE, PURCHASE, MANUAL...
+  originId String?
+  createdBy String
+  createdAt DateTime @default(now())
+  @@index([businessId, productId])
+  @@index([businessId, createdAt])
+  @@index([warehouseId, createdAt])
+}
+model StockReservation {
+  id String @id @default(cuid())
+  businessId String
+  warehouseId String
+  productId String
+  quantity Decimal @db.Decimal(18,3)
+  originId String
+  status String @default("ACTIVE") // ACTIVE CONSUMED RELEASED
+  createdAt DateTime @default(now())
+}
+
+// ---------- PURCHASING ----------
+model Supplier {
+  id String @id @default(cuid())
+  businessId String
+  name String
+  email String?
+  phone String?
+  address String?
+  taxId String?
+  contact String?
+  notes String?
+  orders PurchaseOrder[]
+}
+model PurchaseRequisition {
+  id String @id @default(cuid())
+  businessId String
+  number String
+  branchId String
+  warehouseId String
+  items Json
+  description String?
+  orderId String?
+  createdBy String @default("")
+  status String @default("OPEN")
+  createdAt DateTime @default(now())
+  @@unique([businessId, number])
+}
+model PurchaseOrder {
+  id String @id @default(cuid())
+  businessId String
+  number String
+  supplierId String
+  warehouseId String
+  status String @default("DRAFT") // DRAFT PENDING_APPROVAL APPROVED ORDERED PARTIALLY_RECEIVED RECEIVED CANCELLED
+  currency String
+  extraExpenses Decimal @default(0) @db.Decimal(18,2)
+  branchId String @default("")
+  paymentType String @default("CREDIT") // CASH | CREDIT
+  dueDate DateTime?
+  notes String?
+  createdBy String @default("")
+  approvedBy String?
+  receivedValue Decimal @default(0) @db.Decimal(18,2)
+  extraAllocated Decimal @default(0) @db.Decimal(18,2)
+  total Decimal @default(0) @db.Decimal(18,2)
+  paid Decimal @default(0) @db.Decimal(18,2)
+  createdAt DateTime @default(now())
+  supplier Supplier @relation(fields: [supplierId], references: [id])
+  items PurchaseOrderItem[]
+  receipts GoodsReceipt[]
+  payments PurchasePayment[]
+  expenses PurchaseExpense[]
+  @@unique([businessId, number])
+}
+model PurchaseOrderItem {
+  id String @id @default(cuid())
+  orderId String
+  productId String
+  quantity Decimal @db.Decimal(18,3)
+  received Decimal @default(0) @db.Decimal(18,3)
+  returned Decimal @default(0) @db.Decimal(18,3)
+  unitCost Decimal @db.Decimal(18,4)
+  order PurchaseOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+// ---------- SERVICES ----------
+model Service {
+  id String @id @default(cuid())
+  businessId String
+  name String
+  code String
+  description String?
+  category String?
+  defaultPrice Decimal @db.Decimal(18,2)
+  pricingType String @default("FIXED")
+  estimatedMinutes Int?
+  active Boolean @default(true)
+  taxable Boolean @default(true)
+  branchIds String[] // empty = available in every branch
+  materials ServiceMaterial[]
+  @@unique([businessId, code])
+}
+model ServiceMaterial {
+  id String @id @default(cuid())
+  serviceId String
+  productId String
+  quantity Decimal @db.Decimal(18,3)
+  mode String @default("FIXED") // FIXED | VARIABLE | MANUAL
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+}
+
+// ---------- SALES ----------
+model Customer {
+  id String @id @default(cuid())
+  businessId String
+  name String
+  email String?
+  phone String?
+  address String?
+  type String @default("RETAIL")
+  orders Order[]
+}
+model Order {
+  id String @id @default(cuid())
+  businessId String
+  branchId String
+  number String
+  customerId String?
+  cashierId String
+  subtotal Decimal @db.Decimal(18,2)
+  discount Decimal @default(0) @db.Decimal(18,2)
+  tax Decimal @default(0) @db.Decimal(18,2)
+  total Decimal @db.Decimal(18,2)
+  paid Decimal @default(0) @db.Decimal(18,2)
+  currency String
+  notes String?
+  status String @default("PLACED") // PLACED PROCESSING READY DELIVERED CANCELLED
+  paymentStatus String @default("UNPAID") // UNPAID PARTIALLY_PAID PAID REFUNDED
+  createdAt DateTime @default(now())
+  customer Customer? @relation(fields: [customerId], references: [id])
+  items OrderItem[]
+  payments Payment[]
+  @@unique([businessId, number])
+}
+model OrderItem {
+  id String @id @default(cuid())
+  orderId String
+  kind String // PRODUCT | SERVICE
+  productId String?
+  serviceId String?
+  description String?
+  quantity Decimal @db.Decimal(18,3)
+  unitPrice Decimal @db.Decimal(18,2)
+  discount Decimal @default(0) @db.Decimal(18,2)
+  total Decimal @db.Decimal(18,2)
+  tax Decimal @default(0) @db.Decimal(18,2)
+  serviceStatus String?
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  materials ServiceMaterialUsage[]
+}
+model ServiceMaterialUsage {
+  id String @id @default(cuid())
+  orderItemId String
+  productId String
+  plannedQty Decimal @db.Decimal(18,3)
+  usedQty Decimal @default(0) @db.Decimal(18,3)
+  unitCost Decimal @default(0) @db.Decimal(18,4)
+  orderItem OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+}
+model PaymentMethod {
+  id String @id @default(cuid())
+  businessId String
+  name String
+  @@unique([businessId, name])
+}
+model Payment {
+  id String @id @default(cuid())
+  orderId String
+  methodId String?
+  amount Decimal @db.Decimal(18,2)
+  currency String
+  financialAccountId String
+  reference String?
+  recordedBy String
+  date DateTime @default(now())
+  order Order @relation(fields: [orderId], references: [id])
+}
+model Refund {
+  id String @id @default(cuid())
+  businessId String
+  orderId String
+  amount Decimal @db.Decimal(18,2)
+  reason String?
+  createdBy String
+  createdAt DateTime @default(now())
+}
+model SalesReturn {
+  id String @id @default(cuid())
+  businessId String
+  orderId String
+  items Json
+  restock Boolean @default(true)
+  createdAt DateTime @default(now())
+}
+
+// ---------- SYSTEM ----------
+model Notification {
+  id String @id @default(cuid())
+  businessId String
+  userId String?
+  type String
+  message String
+  read Boolean @default(false)
+  createdAt DateTime @default(now())
+}
+model AuditLog {
+  id String @id @default(cuid())
+  businessId String
+  branchId String?
+  userId String
+  action String
+  entity String
+  entityId String?
+  previous Json?
+  next Json?
+  ip String?
+  reason String?
+  createdAt DateTime @default(now())
+  @@index([businessId, createdAt])
+}
+model Attachment {
+  id String @id @default(cuid())
+  businessId String
+  entity String
+  entityId String
+  url String
+  name String
+  createdAt DateTime @default(now())
+  key String?
+  size Int?
+  mime String?
+  createdBy String?
+}
+model Approval {
+  id String @id @default(cuid())
+  businessId String
+  type String
+  entity String
+  entityId String
+  requestedBy String
+  decidedBy String?
+  status String @default("PENDING") // PENDING | APPROVED | REJECTED | CANCELLED
+  branchId String?
+  summary String?
+  amount Decimal? @db.Decimal(18,2)
+  currency String?
+  payload Json? // validated input, replayed when approved
+  reason String?
+  note String?
+  error String?
+  decidedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([businessId, status])
+}
+model InvoiceTemplate {
+  id String @id @default(cuid())
+  businessId String
+  name String
+  config Json
+}
+model CashierPreference {
+  id String @id @default(cuid())
+  businessId String
+  userId String
+  config Json
+  @@unique([businessId, userId])
+}
+model EmailLog {
+  id String @id @default(cuid())
+  businessId String
+  to String
+  subject String
+  status String // SENT | FAILED | NOT_CONFIGURED
+  entity String?
+  entityId String?
+  error String?
+  sentBy String?
+  createdAt DateTime @default(now())
+  @@index([businessId, entity, entityId])
+}
+
+model GoodsReceipt {
+  id String @id @default(cuid())
+  businessId String
+  number String
+  orderId String
+  status String @default("DRAFT") // DRAFT | VALIDATED
+  notes String?
+  createdBy String
+  receivedBy String?
+  validatedAt DateTime?
+  createdAt DateTime @default(now())
+  order PurchaseOrder @relation(fields: [orderId], references: [id])
+  items GoodsReceiptItem[]
+  @@unique([businessId, number])
+}
+model GoodsReceiptItem {
+  id String @id @default(cuid())
+  receiptId String
+  orderItemId String
+  productId String
+  quantity Decimal @db.Decimal(18,3)
+  unitCost Decimal @db.Decimal(18,4)
+  allocatedExtra Decimal @default(0) @db.Decimal(18,2)
+  receipt GoodsReceipt @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+}
+model PurchasePayment {
+  id String @id @default(cuid())
+  orderId String
+  amount Decimal @db.Decimal(18,2)
+  currency String
+  financialAccountId String
+  reference String?
+  date DateTime @default(now())
+  createdBy String
+  order PurchaseOrder @relation(fields: [orderId], references: [id])
+}
+model PurchaseExpense {
+  id String @id @default(cuid())
+  orderId String
+  description String
+  amount Decimal @db.Decimal(18,2)
+  currency String
+  financialAccountId String
+  date DateTime @default(now())
+  createdBy String
+  order PurchaseOrder @relation(fields: [orderId], references: [id])
+}
+
+model RecurringExpense {
+  id String @id @default(cuid())
+  businessId String
+  branchId String?
+  category String
+  amount Decimal @db.Decimal(18,2)
+  financialAccountId String
+  description String?
+  frequency String // DAILY | WEEKLY | MONTHLY | YEARLY
+  nextRunAt DateTime
+  active Boolean @default(true)
+  createdBy String
+  @@index([businessId, nextRunAt])
+}
+
+model CurrencyExchange {
+  id String @id @default(cuid())
+  businessId String
+  sourceAccountId String
+  destAccountId String
+  amount Decimal @db.Decimal(18,2)
+  destAmount Decimal @db.Decimal(18,2)
+  rate Decimal @db.Decimal(18,6)
+  fee Decimal @default(0) @db.Decimal(18,2)
+  fxDifference Decimal @default(0) @db.Decimal(18,2)
+  reference String?
+  date DateTime @default(now())
+  createdBy String
+  @@index([businessId, date])
+}
+
+model PurchaseReturn {
+  id String @id @default(cuid())
+  businessId String
+  number String
+  orderId String
+  value Decimal @db.Decimal(18,2)
+  notes String?
+  createdBy String
+  createdAt DateTime @default(now())
+  items PurchaseReturnItem[]
+  @@unique([businessId, number])
+  @@index([orderId])
+}
+model PurchaseReturnItem {
+  id String @id @default(cuid())
+  returnId String
+  orderItemId String
+  productId String
+  quantity Decimal @db.Decimal(18,3)
+  unitCost Decimal @db.Decimal(18,4)
+  return PurchaseReturn @relation(fields: [returnId], references: [id], onDelete: Cascade)
+}
+
+model Employee {
+  id String @id @default(cuid())
+  businessId String
+  branchId String?
+  code String
+  name String
+  position String?
+  hireDate DateTime
+  baseSalary Decimal @db.Decimal(18,2)
+  deductionPct Decimal @default(0) @db.Decimal(5,2)
+  phone String?
+  email String?
+  active Boolean @default(true)
+  createdAt DateTime @default(now())
+  @@unique([businessId, code])
+}
+model PayrollRun {
+  id String @id @default(cuid())
+  businessId String
+  period String // YYYY-MM
+  status String @default("DRAFT") // DRAFT | POSTED | PAID | REVERSED
+  gross Decimal @default(0) @db.Decimal(18,2)
+  deductions Decimal @default(0) @db.Decimal(18,2)
+  net Decimal @default(0) @db.Decimal(18,2)
+  paidAt DateTime?
+  remittedAt DateTime?
+  createdBy String
+  createdAt DateTime @default(now())
+  lines PayrollLine[]
+  @@unique([businessId, period])
+}
+model PayrollLine {
+  id String @id @default(cuid())
+  runId String
+  employeeId String
+  employeeName String
+  branchId String?
+  base Decimal @db.Decimal(18,2)
+  allowances Decimal @default(0) @db.Decimal(18,2)
+  deductions Decimal @default(0) @db.Decimal(18,2)
+  extraDeductions Decimal @default(0) @db.Decimal(18,2)
+  net Decimal @db.Decimal(18,2)
+  run PayrollRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+}
+model ApiKey {
+  id String @id @default(cuid())
+  businessId String
+  name String
+  prefix String
+  keyHash String @unique
+  scopes String[]
+  lastUsedAt DateTime?
+  revokedAt DateTime?
+  createdBy String
+  createdAt DateTime @default(now())
+  @@index([businessId])
+}
+model WebhookEndpoint {
+  id String @id @default(cuid())
+  businessId String
+  url String
+  secret String
+  events String[]
+  active Boolean @default(true)
+  createdAt DateTime @default(now())
+  deliveries WebhookDelivery[]
+  @@index([businessId])
+}
+model WebhookDelivery {
+  id String @id @default(cuid())
+  endpointId String
+  event String
+  payload Json
+  status String @default("PENDING") // PENDING | SUCCESS | FAILED | DEAD
+  attempts Int @default(0)
+  responseCode Int?
+  lastError String?
+  nextAttemptAt DateTime?
+  createdAt DateTime @default(now())
+  endpoint WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+  @@index([status, nextAttemptAt])
+  @@index([endpointId, createdAt])
+}

@@ -1,0 +1,70 @@
+# Database (Prisma / PostgreSQL)
+
+Jenere otomatikman soti nan `prisma/schema.prisma` (66 modèl). Règ: lajan = `Decimal`; chak modèl metye gen `businessId` (izolasyon multi-tenant); FK + index nan schema a. Pou chanje: modifye schema → `npx prisma generate` → `db push` (dev) / migrasyon (pwodiksyon, gade DEPLOYMENT.md).
+
+- **User** — id:String, name:String, email:String, password:String, phone:String?, active:Boolean, locale:String, mustChangePassword:Boolean, totpSecret:String?, totpEnabled:Boolean, recoveryCodes:String[], createdAt:DateTime, →memberships, →accounts, →sessions
+- **Account** — id:String, userId:String, type:String, provider:String, providerAccountId:String, →user
+- **Session** — id:String, sessionToken:String, userId:String, expires:DateTime, →user
+- **VerificationToken** — identifier:String, token:String, expires:DateTime
+- **Business** — id:String, name:String, logo:String?, category:String?, description:String?, email:String?, phone:String?, address:String?, country:String?, taxId:String?, primaryCurrency:String, reportingMode:String, timezone:String, createdAt:DateTime, ownerId:String, →members, →roles, →branches, →currencies
+- **BusinessSetting** — id:String, businessId:String, key:String, value:Json
+- **Permission** — id:String, code:String, →roles
+- **Role** — id:String, businessId:String, name:String, system:Boolean, →business, →permissions, →members
+- **RolePermission** — roleId:String, permissionId:String, →role, →permission
+- **BusinessMember** — id:String, businessId:String, userId:String, roleId:String, branchId:String?, active:Boolean, →business, →user, →role
+- **Branch** — id:String, businessId:String, name:String, address:String?, phone:String?, isDefault:Boolean, →business, →warehouses
+- **Warehouse** — id:String, businessId:String, branchId:String, name:String, →branch, →stocks
+- **Currency** — id:String, businessId:String, code:String, name:String, symbol:String, →business
+- **ExchangeRate** — id:String, businessId:String, fromCode:String, toCode:String, rate:Decimal, effectiveDate:DateTime, createdBy:String
+- **ChartOfAccount** — id:String, businessId:String, code:String, name:String, parentId:String?, →lines
+- **FinancialAccount** — id:String, businessId:String, name:String, currency:String, chartAccountId:String, active:Boolean
+- **FinancialPeriod** — id:String, businessId:String, name:String, startDate:DateTime, endDate:DateTime, closed:Boolean
+- **JournalEntry** — id:String, businessId:String, branchId:String?, number:String, date:DateTime, description:String, source:String?, sourceId:String?, reversalOfId:String?, createdBy:String, createdAt:DateTime, →lines
+- **JournalEntryLine** — id:String, entryId:String, accountId:String, debit:Decimal, credit:Decimal, currency:String, exchangeRate:Decimal, convertedDebit:Decimal, convertedCredit:Decimal, financialAccountId:String?, →entry, →account
+- **Expense** — id:String, businessId:String, branchId:String?, number:String, category:String, amount:Decimal, currency:String, financialAccountId:String, description:String?, date:DateTime, createdBy:String, journalEntryId:String?, recurring:String?, status:String
+- **Debt** — id:String, businessId:String, kind:String, partyName:String, supplierId:String?, customerId:String?, amount:Decimal, currency:String, dueDate:DateTime?, status:String, paid:Decimal, →payments, createdAt:DateTime
+- **DebtPayment** — id:String, debtId:String, amount:Decimal, financialAccountId:String, date:DateTime, createdBy:String, →debt
+- **FundTransfer** — id:String, businessId:String, sourceAccountId:String, destAccountId:String, amount:Decimal, fee:Decimal, currency:String, type:String?, reference:String?, description:String?, date:DateTime, createdBy:String
+- **Asset** — id:String, businessId:String, name:String, cost:Decimal, acquiredAt:DateTime, usefulLifeMonths:Int, residualValue:Decimal, method:String, bookValue:Decimal, →depreciations
+- **AssetDepreciation** — id:String, assetId:String, amount:Decimal, date:DateTime, journalEntryId:String?, →asset
+- **ProductCategory** — id:String, businessId:String, name:String, →products
+- **Product** — id:String, businessId:String, categoryId:String?, name:String, sku:String, barcode:String?, description:String?, purchasePrice:Decimal, sellingPrice:Decimal, unit:String, minStock:Decimal, image:String?, active:Boolean, →category, →variants, →stocks
+- **ProductVariant** — id:String, productId:String, name:String, sku:String?, priceDelta:Decimal, →product
+- **Stock** — id:String, businessId:String, warehouseId:String, productId:String, quantity:Decimal, reserved:Decimal, avgCost:Decimal, →warehouse, →product
+- **StockMovement** — id:String, businessId:String, warehouseId:String, productId:String, type:String, quantity:Decimal, unitCost:Decimal, origin:String, originId:String?, createdBy:String, createdAt:DateTime
+- **StockReservation** — id:String, businessId:String, warehouseId:String, productId:String, quantity:Decimal, originId:String, status:String, createdAt:DateTime
+- **Supplier** — id:String, businessId:String, name:String, email:String?, phone:String?, address:String?, taxId:String?, contact:String?, notes:String?, →orders
+- **PurchaseRequisition** — id:String, businessId:String, number:String, branchId:String, warehouseId:String, items:Json, description:String?, orderId:String?, createdBy:String, status:String, createdAt:DateTime
+- **PurchaseOrder** — id:String, businessId:String, number:String, supplierId:String, warehouseId:String, status:String, currency:String, extraExpenses:Decimal, branchId:String, paymentType:String, dueDate:DateTime?, notes:String?, createdBy:String, approvedBy:String?, receivedValue:Decimal, extraAllocated:Decimal, total:Decimal, paid:Decimal, createdAt:DateTime, →supplier, →items, →receipts, →payments, →expenses
+- **PurchaseOrderItem** — id:String, orderId:String, productId:String, quantity:Decimal, received:Decimal, returned:Decimal, unitCost:Decimal, →order
+- **Service** — id:String, businessId:String, name:String, code:String, description:String?, category:String?, defaultPrice:Decimal, pricingType:String, estimatedMinutes:Int?, active:Boolean, →materials
+- **ServiceMaterial** — id:String, serviceId:String, productId:String, quantity:Decimal, mode:String, →service
+- **Customer** — id:String, businessId:String, name:String, email:String?, phone:String?, address:String?, type:String, →orders
+- **Order** — id:String, businessId:String, branchId:String, number:String, customerId:String?, cashierId:String, subtotal:Decimal, discount:Decimal, tax:Decimal, total:Decimal, paid:Decimal, currency:String, notes:String?, status:String, paymentStatus:String, createdAt:DateTime, →customer, →items, →payments
+- **OrderItem** — id:String, orderId:String, kind:String, productId:String?, serviceId:String?, description:String?, quantity:Decimal, unitPrice:Decimal, discount:Decimal, total:Decimal, serviceStatus:String?, →order, →materials
+- **ServiceMaterialUsage** — id:String, orderItemId:String, productId:String, plannedQty:Decimal, usedQty:Decimal, unitCost:Decimal, →orderItem
+- **PaymentMethod** — id:String, businessId:String, name:String
+- **Payment** — id:String, orderId:String, methodId:String?, amount:Decimal, currency:String, financialAccountId:String, reference:String?, recordedBy:String, date:DateTime, →order
+- **Refund** — id:String, businessId:String, orderId:String, amount:Decimal, reason:String?, createdBy:String, createdAt:DateTime
+- **SalesReturn** — id:String, businessId:String, orderId:String, items:Json, restock:Boolean, createdAt:DateTime
+- **Notification** — id:String, businessId:String, userId:String?, type:String, message:String, read:Boolean, createdAt:DateTime
+- **AuditLog** — id:String, businessId:String, branchId:String?, userId:String, action:String, entity:String, entityId:String?, previous:Json?, next:Json?, ip:String?, reason:String?, createdAt:DateTime
+- **Attachment** — id:String, businessId:String, entity:String, entityId:String, url:String, name:String, createdAt:DateTime, key:String?, size:Int?, mime:String?, createdBy:String?
+- **Approval** — id:String, businessId:String, type:String, entity:String, entityId:String, requestedBy:String, decidedBy:String?, status:String, createdAt:DateTime
+- **InvoiceTemplate** — id:String, businessId:String, name:String, config:Json
+- **CashierPreference** — id:String, businessId:String, userId:String, config:Json
+- **EmailLog** — id:String, businessId:String, to:String, subject:String, status:String, createdAt:DateTime
+- **GoodsReceipt** — id:String, businessId:String, number:String, orderId:String, status:String, notes:String?, createdBy:String, receivedBy:String?, validatedAt:DateTime?, createdAt:DateTime, →order, →items
+- **GoodsReceiptItem** — id:String, receiptId:String, orderItemId:String, productId:String, quantity:Decimal, unitCost:Decimal, allocatedExtra:Decimal, →receipt
+- **PurchasePayment** — id:String, orderId:String, amount:Decimal, currency:String, financialAccountId:String, reference:String?, date:DateTime, createdBy:String, →order
+- **PurchaseExpense** — id:String, orderId:String, description:String, amount:Decimal, currency:String, financialAccountId:String, date:DateTime, createdBy:String, →order
+- **RecurringExpense** — id:String, businessId:String, branchId:String?, category:String, amount:Decimal, financialAccountId:String, description:String?, frequency:String, nextRunAt:DateTime, active:Boolean, createdBy:String
+- **CurrencyExchange** — id:String, businessId:String, sourceAccountId:String, destAccountId:String, amount:Decimal, destAmount:Decimal, rate:Decimal, fee:Decimal, fxDifference:Decimal, reference:String?, date:DateTime, createdBy:String
+- **PurchaseReturn** — id:String, businessId:String, number:String, orderId:String, value:Decimal, notes:String?, createdBy:String, createdAt:DateTime, →items
+- **PurchaseReturnItem** — id:String, returnId:String, orderItemId:String, productId:String, quantity:Decimal, unitCost:Decimal, →return
+- **Employee** — id:String, businessId:String, branchId:String?, code:String, name:String, position:String?, hireDate:DateTime, baseSalary:Decimal, deductionPct:Decimal, phone:String?, email:String?, active:Boolean, createdAt:DateTime
+- **PayrollRun** — id:String, businessId:String, period:String, status:String, gross:Decimal, deductions:Decimal, net:Decimal, paidAt:DateTime?, remittedAt:DateTime?, createdBy:String, createdAt:DateTime, →lines
+- **PayrollLine** — id:String, runId:String, employeeId:String, employeeName:String, branchId:String?, base:Decimal, allowances:Decimal, deductions:Decimal, extraDeductions:Decimal, net:Decimal, →run
+- **ApiKey** — id:String, businessId:String, name:String, prefix:String, keyHash:String, scopes:String[], lastUsedAt:DateTime?, revokedAt:DateTime?, createdBy:String, createdAt:DateTime
+- **WebhookEndpoint** — id:String, businessId:String, url:String, secret:String, events:String[], active:Boolean, createdAt:DateTime, →deliveries
+- **WebhookDelivery** — id:String, endpointId:String, event:String, payload:Json, status:String, attempts:Int, responseCode:Int?, lastError:String?, nextAttemptAt:DateTime?, createdAt:DateTime, →endpoint
