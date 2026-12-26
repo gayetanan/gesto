@@ -212,6 +212,7 @@ export const en = {
   invalid_date: "Invalid date", invalid_time: "Invalid time", invalid_datetime: "Invalid date and time",
   invalid_currency: "Invalid currency code (ISO 4217)", invalid_phone: "Invalid phone number (E.164 format)",
   invalid_password: "Password must be at least 8 characters long.",
+  errOffline: "You are not connected."
 };
 export type Key = keyof typeof en;
 export const fr: Record<Key, string> = {
@@ -425,6 +426,8 @@ export const fr: Record<Key, string> = {
   invalid_currency: "Code de devise invalide (ISO 4217)", invalid_phone: "Numéro de téléphone invalide (format E.164)",
   invalid_password: "Le mot de passe doit contenir au moins 8 caractères.",
 
+  errOffline: "Vous etes pas connectes"
+
 };
 export const ht: Record<Key, string> = {
   nav_dashboard: "Dashboard", nav_pos: "POS Pwodui", nav_inventory: "Envantè", nav_purchasing: "Acha", nav_services: "POS Sèvis", nav_reports: "Rapò", nav_expenses: "Depans", nav_debts: "Dèt",
@@ -634,6 +637,7 @@ export const ht: Record<Key, string> = {
   invalid_date: "Dat la pa valide", invalid_time: "Lè a pa valide", invalid_datetime: "Dat ak lè la pa valide",
   invalid_currency: "kod de deviz la pa valide (ISO 4217)", invalid_phone: "Nimewo telefon lan pa valide (format E.164)",
   invalid_password: "Modpas la dwe gen pou pi en 8 karaktè.",
+  errOffline: "Ou pa konekte"
 };
 export const dict: Record<Locale, Record<Key, string>> = { en, fr, ht };
 
