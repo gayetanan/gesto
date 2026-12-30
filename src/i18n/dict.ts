@@ -8,7 +8,7 @@ export const en = {
   nav_transfers: "Transfers", nav_assets: "Fixed assets", nav_branches: "Branches", nav_refunds: "Returns & refunds", nav_notifications: "Notifications", nav_data: "Import / Export", logout: "Sign out", language: "Language",
   new: "New", create: "Create", save: "Save", cancel: "Cancel", search: "Search", total: "Total", date: "Date", status: "Status", amount: "Amount", account: "Account", description: "Description", category: "Category",
   balance: "Balance", paid: "Paid", due: "Due", actions: "Actions", export: "Export", import: "Import", print: "Print", loading: "Loading…", none: "Nothing yet.", approve: "Approve", reject: "Reject", reverse: "Reverse", run: "Run",
-  login: "Sign in", register: "Sign up", email: "Email", password: "Password", fullName: "Full name", phoneOpt: "Phone (optional)", createAccount: "Create account", invalidCreds: "Invalid email or password", noAccountYet: "new to Gesto? ",
+  login: "Sign in", register: "Sign up", email: "Email", password: "Password", fullName: "Full name", phoneOpt: "Phone (optional)", createAccount: "Create account", invalid_credentials: "Invalid email or password", noAccountYet: "new to Gesto? ",
   kpi_revenue: "Revenue", kpi_expenses: "Expenses", kpi_net: "Net profit", kpi_customers: "Customers", kpi_catalog: "Products / Services",
   t_expenses: "Expenses", t_debts: "Debts", t_transfers: "Fund transfers", t_assets: "Fixed assets", t_branches: "Branch performance", t_refunds: "Returns & refunds", t_notifications: "Notifications", t_data: "Data import & export",
   payable: "Payable", receivable: "Receivable", party: "Party", dueDate: "Due date", source: "From", destination: "To", fee: "Fee", reference: "Reference", cost: "Cost", bookValue: "Book value", usefulLife: "Useful life (months)",
@@ -212,7 +212,9 @@ export const en = {
   invalid_date: "Invalid date", invalid_time: "Invalid time", invalid_datetime: "Invalid date and time",
   invalid_currency: "Invalid currency code (ISO 4217)", invalid_phone: "Invalid phone number (E.164 format)",
   invalid_password: "Password must be at least 8 characters long.",
-  errOffline: "You are not connected."
+  errOffline: "You are not connected.",
+
+  rate_limited: "Too many requests – please wait a moment and try again.",
 };
 export type Key = keyof typeof en;
 export const fr: Record<Key, string> = {
@@ -220,7 +222,7 @@ export const fr: Record<Key, string> = {
   nav_transfers: "Transferts", nav_assets: "Immobilisations", nav_branches: "Succursales", nav_refunds: "Retours et remboursements", nav_notifications: "Notifications", nav_data: "Import / Export", logout: "Déconnexion", language: "Langue",
   new: "Nouveau", create: "Créer", save: "Enregistrer", cancel: "Annuler", search: "Rechercher", total: "Total", date: "Date", status: "Statut", amount: "Montant", account: "Compte", description: "Description", category: "Catégorie",
   balance: "Solde", paid: "Payé", due: "Échéance", actions: "Actions", export: "Exporter", import: "Importer", print: "Imprimer", loading: "Chargement…", none: "Rien pour le moment.", approve: "Approuver", reject: "Rejeter", reverse: "Annuler (contre-passation)", run: "Exécuter",
-  login: "Connexion", register: "Inscription", email: "E-mail", password: "Mot de passe", fullName: "Nom complet", phoneOpt: "Téléphone (facultatif)", createAccount: "Créer un compte", invalidCreds: "E-mail ou mot de passe invalide", noAccountYet: "vous etes nouveau sur Gesto ?",
+  login: "Connexion", register: "Inscription", email: "E-mail", password: "Mot de passe", fullName: "Nom complet", phoneOpt: "Téléphone (facultatif)", createAccount: "Créer un compte", invalid_credentials: "E-mail ou mot de passe invalide", noAccountYet: "vous etes nouveau sur Gesto ?",
   kpi_revenue: "Revenus", kpi_expenses: "Dépenses", kpi_net: "Bénéfice net", kpi_customers: "Clients", kpi_catalog: "Produits / Services",
   t_expenses: "Dépenses", t_debts: "Dettes", t_transfers: "Transferts de fonds", t_assets: "Immobilisations", t_branches: "Performance des succursales", t_refunds: "Retours et remboursements", t_notifications: "Notifications", t_data: "Import et export de données",
   payable: "À payer", receivable: "À recevoir", party: "Tiers", dueDate: "Date d'échéance", source: "De", destination: "Vers", fee: "Frais", reference: "Référence", cost: "Coût", bookValue: "Valeur comptable", usefulLife: "Durée de vie (mois)",
@@ -426,7 +428,8 @@ export const fr: Record<Key, string> = {
   invalid_currency: "Code de devise invalide (ISO 4217)", invalid_phone: "Numéro de téléphone invalide (format E.164)",
   invalid_password: "Le mot de passe doit contenir au moins 8 caractères.",
 
-  errOffline: "Vous etes pas connectes"
+  errOffline: "Vous etes pas connectes",
+  rate_limited: "Trop de requêtes – réessayez plus tard",
 
 };
 export const ht: Record<Key, string> = {
@@ -434,7 +437,7 @@ export const ht: Record<Key, string> = {
   nav_transfers: "Transfè", nav_assets: "Byen", nav_branches: "Filyal", nav_refunds: "Retou / Ranbousman", nav_notifications: "Notifikasyon", nav_data: "Import / Ekspòt", logout: "Dekonekte", language: "Lang",
   new: "Nouvo", create: "Kreye", save: "Anrejistre", cancel: "Anile", search: "Chèche", total: "Total", date: "Dat", status: "Estati", amount: "Montan", account: "Kont", description: "Deskripsyon", category: "Kategori",
   balance: "Balans", paid: "Peye", due: "Limit", actions: "Aksyon", export: "Ekspòte", import: "Enpòte", print: "Enprime", loading: "Ap chaje…", none: "Pa gen anyen ankò.", approve: "Apwouve", reject: "Rejte", reverse: "Renvèse", run: "Egzekite",
-  login: "Konekte", register: "Enskri", email: "Email", password: "Modpas", fullName: "Non konplè", phoneOpt: "Telefòn (opsyonèl)", createAccount: "Kreye kont", invalidCreds: "Email oswa modpas pa kòrèk", noAccountYet: "Ou nouvo sou Gesto ?",
+  login: "Konekte", register: "Enskri", email: "Email", password: "Modpas", fullName: "Non konplè", phoneOpt: "Telefòn (opsyonèl)", createAccount: "Kreye kont", invalid_credentials: "Email oswa modpas pa kòrèk", noAccountYet: "Ou nouvo sou Gesto ?",
   kpi_revenue: "Revni", kpi_expenses: "Depans", kpi_net: "Benefis net", kpi_customers: "Kliyan", kpi_catalog: "Pwodui / Sèvis",
   t_expenses: "Depans", t_debts: "Dèt", t_transfers: "Transfè lajan", t_assets: "Byen antrepriz", t_branches: "Pèfòmans filyal", t_refunds: "Retou ak ranbousman", t_notifications: "Notifikasyon", t_data: "Import ak ekspòt done",
   payable: "Pou peye", receivable: "Pou resevwa", party: "Moun / founisè", dueDate: "Dat limit", source: "Soti", destination: "Pou", fee: "Frè", reference: "Referans", cost: "Kou", bookValue: "Valè kontab", usefulLife: "Dire lavi (mwa)",
@@ -637,7 +640,8 @@ export const ht: Record<Key, string> = {
   invalid_date: "Dat la pa valide", invalid_time: "Lè a pa valide", invalid_datetime: "Dat ak lè la pa valide",
   invalid_currency: "kod de deviz la pa valide (ISO 4217)", invalid_phone: "Nimewo telefon lan pa valide (format E.164)",
   invalid_password: "Modpas la dwe gen pou pi en 8 karaktè.",
-  errOffline: "Ou pa konekte"
+  errOffline: "Ou pa konekte",
+  rate_limited: "Twòp demann – tanpri tann kèk segond epi eseye ankò.",
 };
 export const dict: Record<Locale, Record<Key, string>> = { en, fr, ht };
 

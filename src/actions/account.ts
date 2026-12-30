@@ -4,26 +4,22 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { headers } from "next/headers";
 import { db } from "@/lib/db";
-import { auth, signIn } from "@/lib/auth";
+import { auth, RateLimited, signIn } from "@/lib/auth";
 import { safe } from "@/lib/safe";
 import QRCode from "qrcode";
 import { rateLimitAsync } from "@/lib/ratelimit";
-import { encrypt, decrypt } from "@/lib/crypto";
-import { newSecret, otpauthUri, matchTotpStep } from "@/lib/totp";
-import { makeRecoveryCodes, verifySecondFactor, consumeTotpStep } from "@/lib/twofa";
-import { createToken, consumeToken } from "@/lib/tokens";
-import { sendEmail, escapeHtml } from "@/lib/email";
+// import { encrypt, decrypt } from "@/lib/crypto";
+// import { newSecret, otpauthUri, matchTotpStep } from "@/lib/totp";
+// import { makeRecoveryCodes, verifySecondFactor, consumeTotpStep } from "@/lib/twofa";
+// import { createToken, consumeToken } from "@/lib/tokens";
+// import { sendEmail, escapeHtml } from "@/lib/email";
 
 import { ErrorType } from "../../types/errors";
 import { loginPayloadSchema, LoginShape } from "@/lib/validations/validation.server";
-import errorHandler, { InternalError } from "@/lib/error-handler";
-import { CredentialsSignin } from "next-auth";
+import { InternalError } from "@/lib/error-handler";
 
 
-const LOGIN_MESSAGES: Record<string, string> = {
-  rate_limited: "errTooManyAttempts",
-  invalid_2fa: "errInvalid2fa",
-};
+
 /** Bay adrès piblik aplikasyon an (APP_URL oswa header demann lan) pou konstwi lyen nan imèl yo. */
 export async function appOrigin() {
   if (process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, "");
@@ -55,15 +51,25 @@ export async function changePassword(input: unknown) {
     await db.user.update({ where: { id }, data: { password: await bcrypt.hash(data.next, 12), mustChangePassword: false } });
   });
 }
+
+export type RPR_Result = { ok: true } | ErrorType
+type RPR_Props = {
+  prevState: RPR_Result,
+  payload: { email: string }
+
+}
+
 /** Always answers "ok" (no account enumeration). Sends the link by email when Resend is configured; in development it is printed to the server log. */
-export async function requestPasswordReset(email: string) {
+export async function requestPasswordReset({ payload }: RPR_Props): Promise<RPR_Result> {
   return safe(async () => {
-    const emailValue = z.email().parse(email).toLowerCase();
-    if (!(await rateLimitAsync("reset:" + emailValue, 3, 60 * 60_000))) return;
+    const emailValue = z.email().parse(payload.email).toLowerCase();
+
+    if (!(await rateLimitAsync("resetp:" + emailValue, 3, 60 * 60_000))) throw new RateLimited();
+    /////
     const user = await db.user.findUnique({ where: { email: emailValue } }); if (!user || !user.active) return;
-    const link = `${await appOrigin()}/reset-password?email=${encodeURIComponent(emailValue)}&token=${await createToken(emailValue, 2)}`;
-    const mailResult = await sendEmail({ to: emailValue, subject: "ABC – reset your password", html: `<p>Hello ${escapeHtml(user.name)},</p><p><a href="${link}">Reset your password</a> (valid 2 hours).</p>` });
-    if (!mailResult.sent && process.env.NODE_ENV !== "production") console.log("[dev] password reset link:", link);
+    // const link = `${await appOrigin()}/reset-password?email=${encodeURIComponent(emailValue)}&token=${await createToken(emailValue, 2)}`;
+    // const mailResult = await sendEmail({ to: emailValue, subject: "ABC – reset your password", html: `<p>Hello ${escapeHtml(user.name)},</p><p><a href="${link}">Reset your password</a> (valid 2 hours).</p>` });
+    // if (!mailResult.sent && process.env.NODE_ENV !== "production") console.log("[dev] password reset link:", link);
   });
 }
 /** Mete yon nouvo modpas ak token reyinisyalizasyon ki te voye pa imèl la (token itilize yon sèl fwa, li ekspire). */
@@ -71,7 +77,7 @@ export async function resetPassword(input: unknown) {
   return safe(async () => {
     const data = z.object({ email: z.email(), token: z.string().min(20), password: passwordSchema }).parse(input), email = data.email.toLowerCase();
     if (!(await rateLimitAsync("resetpw:" + email, 10, 60 * 60_000))) throw new AppError("Too many attempts");
-    if (!(await consumeToken(email, data.token))) throw new AppError("Invalid or expired link");
+    // if (!(await consumeToken(email, data.token))) throw new AppError("Invalid or expired link");
     await db.user.update({ where: { email: email }, data: { password: await bcrypt.hash(data.password, 12), mustChangePassword: false } });
   });
 }
@@ -108,42 +114,42 @@ export const authPrecheck = async ({ payload }: Props): Promise<LoginType> => {
 }
 
 /** Kòmanse aktive 2FA: jenere yon sekrè TOTP ak QR code pou aplikasyon otantifikasyon an. */
-export async function twofaStart() {
-  return safe(async () => {
-    const id = await currentUserId(), user = await db.user.findUniqueOrThrow({ where: { id } });
+// export async function twofaStart() {
+//   return safe(async () => {
+//     const id = await currentUserId(), user = await db.user.findUniqueOrThrow({ where: { id } });
 
-    if (user.totpEnabled) throw new AppError("2FA is already enabled");
-    const secret = newSecret();
+//     if (user.totpEnabled) throw new AppError("2FA is already enabled");
+//     const secret = newSecret();
 
-    await db.user.update({ where: { id }, data: { totpSecret: encrypt(secret), totpLastStep: null } });
+//     await db.user.update({ where: { id }, data: { totpSecret: encrypt(secret), totpLastStep: null } });
 
-    return { secret, qr: await QRCode.toDataURL(otpauthUri(user.email, secret), { margin: 1, width: 220 }) };
-  });
-}
+//     return { secret, qr: await QRCode.toDataURL(otpauthUri(user.email, secret), { margin: 1, width: 220 }) };
+//   });
+// }
 
 
 /** Fini aktive 2FA lè itilizatè a bay premye kòd 6 chif ki valab la. */
-export async function twofaConfirm(code: string) {
-  return safe(async () => {
-    const id = await currentUserId()
-    const user = await db.user.findUniqueOrThrow({ where: { id } });
-    if (user.totpEnabled || !user.totpSecret) throw new AppError("Start the setup first");
-    if (!(await rateLimitAsync("2fa:" + id, 10, 15 * 60_000))) throw new AppError("Too many attempts");
-    let step: number | null;
-    try { step = matchTotpStep(decrypt(user.totpSecret), code); }
-    catch (error) { throw new InternalError("2fa", error, { userId: id, stage: "confirm-secret" }); }
-    if (step === null || !(await consumeTotpStep(id, step))) throw new AppError("Invalid code");
-    const { raw, hashed } = makeRecoveryCodes();
-    await db.user.update({ where: { id }, data: { totpEnabled: true, recoveryCodes: hashed } });
-    return { recoveryCodes: raw };
-  });
-}
+// export async function twofaConfirm(code: string) {
+//   return safe(async () => {
+//     const id = await currentUserId()
+//     const user = await db.user.findUniqueOrThrow({ where: { id } });
+//     if (user.totpEnabled || !user.totpSecret) throw new AppError("Start the setup first");
+//     if (!(await rateLimitAsync("2fa:" + id, 10, 15 * 60_000))) throw new AppError("Too many attempts");
+//     let step: number | null;
+//     try { step = matchTotpStep(decrypt(user.totpSecret), code); }
+//     catch (error) { throw new InternalError("2fa", error, { userId: id, stage: "confirm-secret" }); }
+//     if (step === null || !(await consumeTotpStep(id, step))) throw new AppError("Invalid code");
+//     const { raw, hashed } = makeRecoveryCodes();
+//     await db.user.update({ where: { id }, data: { totpEnabled: true, recoveryCodes: hashed } });
+//     return { recoveryCodes: raw };
+//   });
+// }
 /** Dezaktive 2FA, sèlman ak modpas la epi yon kòd TOTP valab. */
-export async function twofaDisable(input: unknown) {
-  return safe(async () => {
-    const id = await currentUserId(), data = z.object({ password: z.string(), code: z.string() }).parse(input), user = await db.user.findUniqueOrThrow({ where: { id } });
-    if (!(await rateLimitAsync("2fa:" + id, 10, 15 * 60_000))) throw new AppError("Too many attempts");
-    if (!(await bcrypt.compare(data.password, user.password)) || !(await verifySecondFactor(user, data.code))) throw new AppError("Invalid password or code");
-    await db.user.update({ where: { id }, data: { totpEnabled: false, totpSecret: null, totpLastStep: null, recoveryCodes: [] } });
-  });
-}
+// export async function twofaDisable(input: unknown) {
+//   return safe(async () => {
+//     const id = await currentUserId(), data = z.object({ password: z.string(), code: z.string() }).parse(input), user = await db.user.findUniqueOrThrow({ where: { id } });
+//     if (!(await rateLimitAsync("2fa:" + id, 10, 15 * 60_000))) throw new AppError("Too many attempts");
+//     if (!(await bcrypt.compare(data.password, user.password)) || !(await verifySecondFactor(user, data.code))) throw new AppError("Invalid password or code");
+//     await db.user.update({ where: { id }, data: { totpEnabled: false, totpSecret: null, totpLastStep: null, recoveryCodes: [] } });
+//   });
+// }

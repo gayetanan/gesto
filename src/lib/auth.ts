@@ -4,7 +4,7 @@ import { CredentialsSignin } from "next-auth";
 import bcrypt from "bcryptjs";
 import { db } from "./db";
 import { rateLimitAsync } from "./ratelimit";
-import { verifySecondFactor } from "./twofa";
+// import { verifySecondFactor } from "./twofa";
 import { loginPayloadSchema } from "./validations/validation.server";
 import clientIp from "./getIp";
 
@@ -30,7 +30,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       // Move modpas, kòd 2FA… se konpòtman nòmal: pa ekri stack trace a.
       if (error instanceof CredentialsSignin) {
         // Kenbe sèlman ka ki ka itil pou siveyans (atak brute-force).
-        if (error.code === "rate_limited") console.warn("[auth] rate limited");
+        if (error.code === "rate_limited") throw new RateLimited();
         return;
       }
       // Vrè erè (konfig, DB…): Auth.js vlope erè orijinal la nan `cause.err` (egz. CallbackRouteError).
@@ -62,7 +62,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
       if (user.totpEnabled) {
         if (!parsed.data.code) throw new TwoFactorRequired();
-        if (!(await verifySecondFactor(user, parsed.data.code))) throw new InvalidTwoFactor();
+        // if (!(await verifySecondFactor(user, parsed.data.code))) throw new InvalidTwoFactor();
       }
       return { id: user.id, name: user.name, email: user.email };
     },

@@ -63,13 +63,13 @@ const errorHandler = (error: unknown): ErrorType => {
     //     return { ok: false, errors: [{ message: LOGIN_MESSAGES[error.code] ?? "invalidCreds" }] }
     //   }
     if (error instanceof CredentialsSignin) {
-
-        return { ok: false, errors: [{ message: "invalidCreds" }] };
+        return { ok: false, errors: [{ message: error.code }] };
     }
 
     if (error instanceof AuthError) {
         // Pa yon move modpas: yon vrè pwoblèm sèvè (konfig, DB, 2FA…) ke Auth.js vlope.
         const cause = unwrapAuthCause(error);
+
         if (cause instanceof InternalError) return { ok: false, errors: [{ message: "errServer", ref: cause.ref }] };
         const ref = newRef();
         if (isDbUnavailable(cause)) {

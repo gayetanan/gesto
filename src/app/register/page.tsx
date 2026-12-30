@@ -2,7 +2,7 @@
 import { useForm, Controller, SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { startTransition, useActionState, useEffect } from "react";
-import { registerUser, RegisterType } from "@/actions/auth";
+import { registerUser, RegisterResult } from "@/actions/auth";
 import showToast from "@/components/Toast";
 import { useTranslator } from "@/i18n/provider";
 import LangSwitch from "@/components/lang-switch";
@@ -32,7 +32,7 @@ const FIELDS: {
   { name: "phone", type: "tel", placeholder: "phoneOpt", autoComplete: "tel" },
 ];
 
-const INITIAL: RegisterType = { ok: false, errors: [] };
+const INITIAL: RegisterResult = { ok: false, errors: [] };
 
 /** Paj enskripsyon nouvo itilizatè. */
 export default function Register() {
@@ -44,7 +44,7 @@ export default function Register() {
 
   // Sèvè a kreye kont lan, konekte itilizatè a epi redirije l sou /onboarding.
   const [state, dispatcher, isPending] = useActionState(
-    (prevState: RegisterType, payload: RegisterInputs) =>
+    (prevState: RegisterResult, payload: RegisterInputs) =>
       registerUser({ prevState, payload }),
     INITIAL,
   );
